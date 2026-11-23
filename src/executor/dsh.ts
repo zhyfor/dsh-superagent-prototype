@@ -513,6 +513,16 @@ export class DshExecutor implements Executor {
         }))
         return
       }
+      // A `ready` report ends the phase's work. End the turn at the next step boundary instead of letting the worker take
+      // further steps (repeated ready reports and remote checks burned a whole budget in ticket cf13af803, see docs/009).
+      if (event.type === 'step/start') {
+        const latest = this.host.store.tickets.get(ticketId)?.assignments.at(-1)
+        const agent = this.host.context.agents.get(session.id as SessionId)
+        if (latest?.report?.state === 'ready' && agent && agent.status !== 'idle') {
+          agent.cancel({ kind: 'user' }, { keepInbox: false })
+          return
+        }
+      }
       if (event.type !== 'step/start' && event.type !== 'assistant/message') return
       const ticket = this.host.store.tickets.get(ticketId)
       const assignment = ticket && liveTicket(ticket) ? runningAssignment(ticket) : undefined
@@ -523,8 +533,10 @@ export class DshExecutor implements Executor {
       if (budget.stopped) return
       if (event.type === 'step/start') budget.steps += 1
       else {
+        // Cache reads repeat the same prompt at every step (95%+ of totalTokens in docs/009), so counting them ended a
+        // 1M budget after ~30 steps; count only the tokens this Assignment actually adds.
         const usage = event.data.usage
-        if (usage) budget.tokens += usage.totalTokens ?? usage.inputTokens + usage.outputTokens
+        if (usage) budget.tokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
       }
       if (budget.steps <= limits.maxSteps && budget.tokens <= limits.maxTokens) return
       budget.stopped = true

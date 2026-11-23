@@ -1,6 +1,6 @@
 # STATUS — dsh-superagent
 
-- Updated: 2026-11-21 (panel back in the main Host)
+- Updated: 2026-11-23 (token budget excludes cache reads; a `ready` report ends the turn)
 - One line: a proactive coding agent for one GitHub repository, packaged as a DeepSeek Harness bundle. The panel at
   `/orchestrator` now loads in the profile this machine works in (`web`), not only in a separate `superagent` Host.
 - Location: `dsh-superagent/`; package `dsh-superagent`; default branch `main`.
@@ -31,9 +31,18 @@ loads the bundle.
 - Requests from `127.0.0.1` need no browser session, so local jobs such as the idle-time gate work while the Host also
   serves a public origin; the `x-orchestrator-request: 1` header is still required.
 
+## Changes 2026-11-23
+
+- Assignment token budget counts only new `inputTokens + outputTokens`; cache reads no longer consume it. Ticket
+  `cf13af803` lost 3 Assignments at 29/18/17 steps because `totalTokens` (95%–99% cache read) hit the 1M default; see
+  [009](docs/009-troubleshooting-token-budget.md).
+- A `ready` report ends the worker turn at the next step boundary, so repeated ready reports and post-ready checks
+  cannot spend further steps.
+
 ## Verification
 
-- `pnpm check` (typecheck, 1221 tests, build) passes.
+- `pnpm check` (typecheck, 1223 tests, build) passes; new cases: cache reads stay outside the token budget, and a
+  `ready` report cancels the worker at its next `step/start`.
 - Panel tabs 概览 / 来源 / 触发 / 评估 / 执行 / 设置 render; Sources resolves the GitHub account and the Feishu bot.
 - `superagent-offpeak status` reaches the management API after the Host restart that loads the loopback exemption.
 

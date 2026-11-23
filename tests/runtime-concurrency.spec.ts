@@ -964,3 +964,29 @@ it('stops an Assignment at its configured per-task token budget', async () => {
   expect(latestAssignment(h.runtime.store.tickets.get(one.ticket.id)!)!.report!.summary).toContain('12000 tokens (max 10000)')
   expect(agent.cancel).toHaveBeenCalled()
 })
+
+it('does not count cache reads toward the token budget', async () => {
+  const settings = h.runtime.store.settings()
+  h.runtime.store.saveSettings({ ...settings, executor: { ...settings.executor, maxSteps: 1000, maxTokens: 10_000 } })
+  const one = await h.acceptedTicket(feishu('1', '@bot 修一'))
+  const agent = h.agents.get(one.sessionId)!
+  const session = (agent as unknown as { session: object }).session
+  const usage = (inputTokens: number, outputTokens: number, cacheReadTokens: number) => h.ctx.emit('session/event', session as never,
+    { type: 'assistant/message', data: { turn: 1, step: 1, message: { role: 'assistant', content: [] }, stream: [],
+      usage: { inputTokens, outputTokens, cacheReadTokens, totalTokens: inputTokens + outputTokens + cacheReadTokens } } } as never)
+  // Three steps of a cached prompt: totalTokens ~2.7M, but the Assignment itself only added 4.5k.
+  usage(1000, 500, 900_000); usage(1000, 500, 900_000); usage(1000, 500, 900_000)
+  await h.runtime.idle()
+  expect(latestAssignment(h.runtime.store.tickets.get(one.ticket.id)!)).toMatchObject({ state: 'running' })
+  expect(agent.cancel).not.toHaveBeenCalled()
+})
+
+it('ends a worker turn at the next step after a ready report', async () => {
+  const one = await h.acceptedTicket(feishu('1', '@bot 修一'))
+  const agent = h.agents.get(one.sessionId)!
+  const session = (agent as unknown as { session: object }).session
+  h.runtime.engine.report(one.ticket.id, { state: 'ready', summary: 'done' })
+  expect(agent.cancel).not.toHaveBeenCalled()
+  h.ctx.emit('session/event', session as never, { type: 'step/start', data: { turn: 1, step: 2 } } as never)
+  await vi.waitFor(() => expect(agent.cancel).toHaveBeenCalled())
+})
