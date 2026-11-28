@@ -4,7 +4,7 @@
 - One line: a proactive coding agent for one GitHub repository, packaged as a DeepSeek Harness bundle. The panel at
   `/orchestrator` now loads in the profile this machine works in (`web`), not only in a separate `superagent` Host.
 - Location: `dsh-superagent/`; package `dsh-superagent`; default branch `main`.
-- Plan: [PLAN-sa-back-into-main-web.md](/home/zh/www/doc/archive/plans/PLAN-sa-back-into-main-web.md)
+- Plan: [PLAN-sa-back-into-main-web.md](/home/zh/www/personalCloud/plans/doc/archive/PLAN-sa-back-into-main-web.md)
 
 ## How this machine runs it
 
